@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# MicroPython
+*.mpy
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-project
+*.sublime-workspace
+
+# Environment
+venv/
+env/
+.env
+.venv
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+settings.json.bak
+*.log
+.thonny/
+
+# Test coverage
+.coverage
+htmlcov/
+
+# Temporary files
+*.tmp
+temp/

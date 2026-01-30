@@ -124,6 +124,15 @@ def main():
 
     
 def send_verb(skt, verb):
+    """Send a verb (command) to the secondary and receive the response.
+    
+    Args:
+        skt: SSL socket connection to secondary
+        verb (str): The command verb to send (e.g., 'from:@atSign', 'pkam:signature')
+        
+    Returns:
+        tuple: (response_data, next_prompt) from the secondary
+    """
     skt.write((verb + "\r\n").encode())
     time.sleep(1)
     response = b''
@@ -138,20 +147,62 @@ def send_verb(skt, verb):
     return parts[0], parts[1]
     
 def measure_temp():
+    """Read temperature from onboard ADC sensor (pin 4).
+    
+    Uses the Pico W's internal temperature sensor with calibration formula.
+    
+    Returns:
+        float: Temperature in Celsius
+    """
     reading = sensor_temp.read_u16() * conversion_factor 
     temperature = 27 - (reading - 0.706)/0.001721
     return temperature
 
 def read_settings():
-    with open('settings.json') as f:
-        info = ujson.loads(f.read())
-        return info['ssid'], info['password'], info['atSign'].replace('@', ''), info['privateKey']
+    """Load WiFi and @Sign credentials from settings.json.
+    
+    Returns:
+        tuple: (ssid, password, atSign, privateKey)
+        
+    Raises:
+        FileNotFoundError: If settings.json is missing
+        KeyError: If required fields are missing from settings.json
+    """
+    try:
+        with open('settings.json') as f:
+            info = ujson.loads(f.read())
+            return info['ssid'], info['password'], info['atSign'].replace('@', ''), info['privateKey']
+    except FileNotFoundError:
+        print('ERROR: settings.json not found. Please configure it with WiFi and @Sign credentials.')
+        sys.exit(1)
+    except KeyError as e:
+        print(f'ERROR: Missing required field in settings.json: {e}')
+        sys.exit(1)
     
 def read_key(atSign):
+    """Load encrypted key material from @Sign's .atKeys file.
+    
+    Args:
+        atSign (str): The @Sign handle (without @ symbol)
+        
+    Returns:
+        tuple: (aesEncryptPrivateKey, aesEncryptPublicKey, aesPkamPrivateKey, aesPkamPublicKey, selfEncryptionKey)
+        
+    Raises:
+        FileNotFoundError: If .atKeys file not found in keys/ directory
+        KeyError: If required key fields are missing
+    """
     path = '/keys/@' + atSign + '_key.atKeys'
-    with open(path) as f:
-        info = ujson.loads(f.read())
-        return info['aesEncryptPrivateKey'], info['aesEncryptPublicKey'], info['aesPkamPrivateKey'], info['aesPkamPublicKey'], info['selfEncryptionKey']
+    try:
+        with open(path) as f:
+            info = ujson.loads(f.read())
+            return info['aesEncryptPrivateKey'], info['aesEncryptPublicKey'], info['aesPkamPrivateKey'], info['aesPkamPublicKey'], info['selfEncryptionKey']
+    except FileNotFoundError:
+        print(f'ERROR: Key file not found at {path}. Ensure .atKeys file is in keys/ directory.')
+        sys.exit(1)
+    except KeyError as e:
+        print(f'ERROR: Missing key field in {path}: {e}')
+        sys.exit(1)
 
 def connect_to_secondary(secondary):
     print('Connecting to secondary... ', end="")
@@ -176,6 +227,17 @@ def connect_to_secondary(secondary):
     return ss
     
 def find_secondary(atSign):
+    """Find the secondary server address for an @Sign handle.
+    
+    Args:
+        atSign (str): The @Sign handle (without @ symbol)
+        
+    Returns:
+        str: Secondary server address in format 'host:port'
+        
+    Raises:
+        OSError: If connection to root server fails
+    """
     print('Finding secondary for @' + atSign + '...')
     a = socket.getaddrinfo('root.atsign.org', 64)[0][-1]
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM) 
